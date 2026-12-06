@@ -37,12 +37,17 @@ class Chunk:
     source_page_numbers: tuple[int, ...]
 
 
+def chunker_version(*, target_tokens: int = 450, max_tokens: int = 600) -> str:
+    if not 0 < target_tokens <= max_tokens:
+        raise ValueError("token budgets must be positive and target must not exceed maximum")
+    return f"v1-cl100k_base-target{target_tokens}-max{max_tokens}-overlap0"
+
+
 def chunk_run(run: DocumentProcessingRun, *, target_tokens: int = 450, max_tokens: int = 600) -> list[Chunk]:
     """Return chunks in page/block order; the caller loads the run's pages and blocks."""
     if run.status != "completed" or run.policy_document_id is None or run.claim_document_id is not None:
         raise ValueError("a completed policy processing run is required")
-    if not 0 < target_tokens <= max_tokens:
-        raise ValueError("token budgets must be positive and target must not exceed maximum")
+    chunker_version(target_tokens=target_tokens, max_tokens=max_tokens)
     encoding = _encoding()
 
     def token_count(text: str) -> int:

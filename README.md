@@ -42,6 +42,8 @@ If `TEST_DATABASE_URL` is unset, the PostgreSQL integration tests are skipped. B
 
 The retrieval chunker uses the bundled `backend/app/ai/retrieval/cl100k_base.tiktoken` vocabulary from OpenAI's public tiktoken encoding data. Its SHA-256 is `223921b76ee99bde995b7ff738513eef100fb51d18c93597a113bcffe865b2a7`, verified when loaded. The setuptools package-data entry includes it in installations and wheels. Development and CI use the source package, and the Docker build copies `backend/app` before installing the package, so chunking does not need a tokenizer download or a pre-existing cache.
 
+Retrieval embeddings use `OPENAI_API_KEY` and `OPENAI_TIMEOUT_SECONDS`, with `EMBEDDING_MODEL=text-embedding-3-small` and `EMBEDDING_DIMENSIONS=1536`. Use only synthetic policy data and queries with the external embedding provider. Offline tests use deterministic fake embeddings.
+
 GitHub Actions runs Bandit, the unit tests, and PostgreSQL-backed backend and UI integration tests on pushes and pull requests. It creates a separate test database, applies migrations to both databases, and fails if any integration test is skipped.
 
 ## Reset local data
