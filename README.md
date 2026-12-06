@@ -8,6 +8,12 @@ The backend code, migrations, fixtures, and tests are under `backend/`. See [the
 
 Python 3.12+, PostgreSQL 16+ and Docker Compose. All example credentials below are for local development only.
 
+## PostgreSQL image upgrade precautions
+
+Compose and CI use `pgvector/pgvector:0.8.1-pg16-bookworm`. The image supplies pgvector; the database extension must be enabled separately. Before switching an existing PostgreSQL 16 database volume to this image, back up every database with `pg_dump` and roles with `pg_dumpall --globals-only`, then verify restoration in an isolated PostgreSQL 16 instance. Preserve the `postgres_data` and `pdf_data` volumes. Never delete existing database volumes as part of this upgrade. The image switch does not perform a PostgreSQL major-version upgrade.
+
+To roll back before enabling pgvector, stop the database container and restore the prior `postgres:16` image configuration with the existing volume. Once an extension or dependent objects exist, retain a pgvector-capable image for recovery and restore the pre-change backups into an isolated instance before switching back. Verify the restored data before directing the application to it. Avoid deleting volumes or dropping the extension to force a rollback.
+
 ## Setup
 
 ```bash
@@ -46,7 +52,7 @@ Currency constraints enforce uppercase three-letter format, not membership in th
 
 ## Run the local data UI
 
-The Compose `platform` service runs the Streamlit UI and the Python backend in one application container. PostgreSQL runs separately. From the project root, start the database, build the application, apply migrations, and load fixtures:
+The Compose `platform` service runs the Streamlit UI and the Python backend in one application container. PostgreSQL runs separately. Review the [PostgreSQL image upgrade precautions](#postgresql-image-upgrade-precautions) before starting an existing database with the new image. From the project root, start the database, build the application, apply migrations, and load fixtures:
 
 ```bash
 docker compose up -d --wait db
