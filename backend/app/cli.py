@@ -10,6 +10,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.ai.providers.base import ProviderError
 from app.ai.providers.config import make_provider
+from app.ai.retrieval.embeddings import make_embedding_provider
+from app.ai.retrieval.indexing import index_document
 from app.domain.models import AnalysisStatus
 from app.persistence.db import make_sessions
 from app.repositories.claims import ClaimNotFound, ClaimRepository
@@ -38,8 +40,14 @@ def main(argv: list[str] | None = None) -> int:
     inspect.add_argument("--source-type", choices=("policy", "claim"), required=True)
     inspect.add_argument("--document-id", type=UUID, required=True)
     inspect.add_argument("--full-text", action="store_true", help="include raw extracted block text")
+    index = commands.add_parser("index-document", help="index a completed policy processing run")
+    index.add_argument("--run-id", type=UUID, required=True)
     args = parser.parse_args(argv)
     try:
+        if args.command == "index-document":
+            status = index_document(make_sessions(), make_embedding_provider(), args.run_id)
+            print(json.dumps({"run_id": str(args.run_id), "status": status}))
+            return 0 if status != "no_indexable_text" else 1
         if args.command == "validate-pdf":
             result = PdfInputService.from_environment(make_sessions()).validate(
                 args.source_type, args.document_id, args.file)
