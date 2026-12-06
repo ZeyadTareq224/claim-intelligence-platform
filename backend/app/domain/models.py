@@ -5,9 +5,10 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, Date, DateTime, Enum, ForeignKey, ForeignKeyConstraint, Index, Integer, Numeric, String, Text, UniqueConstraint, func
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy import CheckConstraint, Computed, Date, DateTime, Enum, ForeignKey, ForeignKeyConstraint, Index, Integer, Numeric, String, Text, UniqueConstraint, func
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from pgvector.sqlalchemy import Vector
 
 
 class Base(DeclarativeBase):
@@ -258,3 +259,27 @@ class ExtractedBlock(Base):
     bbox: Mapped[list | None] = mapped_column(JSONB(none_as_null=True))
     confidence: Mapped[float | None]
     page: Mapped[ExtractedPage] = relationship(back_populates="blocks")
+
+
+class DocumentChunk(Base):
+    __tablename__ = "document_chunks"
+    __table_args__ = (
+        UniqueConstraint("run_id", "embedding_provider", "embedding_model", "chunker_version", "chunk_index", name="uq_chunk_run_profile_index"),
+        CheckConstraint("chunk_index >= 0", name="ck_chunk_index"),
+        CheckConstraint("cardinality(source_block_ids) > 0 AND cardinality(source_block_ids) = cardinality(source_page_numbers)", name="ck_chunk_sources"),
+        Index("ix_chunk_search_vector", "search_vector", postgresql_using="gin"),
+    )
+    id: Mapped[uuid.UUID] = identity()
+    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("document_processing_runs.id"), nullable=False)
+    chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    source_block_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(UUID(as_uuid=True)), nullable=False)
+    source_page_numbers: Mapped[list[int]] = mapped_column(ARRAY(Integer), nullable=False)
+    embedding: Mapped[list[float]] = mapped_column(Vector(1536), nullable=False)
+    embedding_provider: Mapped[str] = mapped_column(String(80), nullable=False)
+    embedding_model: Mapped[str] = mapped_column(String(120), nullable=False)
+    embedding_dimensions: Mapped[int] = mapped_column(Integer, CheckConstraint("embedding_dimensions = 1536", name="ck_chunk_dimensions"), nullable=False)
+    chunker_version: Mapped[str] = mapped_column(String(120), nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = timestamp()
+    search_vector = mapped_column(TSVECTOR, Computed("to_tsvector('english'::regconfig, text)", persisted=True))

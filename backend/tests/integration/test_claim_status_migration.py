@@ -54,7 +54,7 @@ def test_migration_backfills_latest_run_without_changing_unrelated_documents(mon
                 session.add(DocumentProcessingRun(claim_document_id=document_id, source_hash=key * 64,
                     config_hash=key * 64, extractor_version="test", config={}, status=status,
                     page_count=1, created_at=timestamp, started_at=timestamp))
-        command.upgrade(config, "head")
+        command.upgrade(config, "20261127_04")
         with sessions() as session:
             assert session.get(ClaimDocument, first_id).processing_status == ProcessingStatus.PARTIAL
             assert session.get(ClaimDocument, second_id).processing_status == ProcessingStatus.FAILED
