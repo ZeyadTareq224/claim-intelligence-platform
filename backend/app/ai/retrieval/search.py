@@ -40,7 +40,7 @@ def search_policy(sessions, provider, *, organization_id, policy_number, run_id,
                 *profile, DocumentChunk.search_vector.op("@@")(tsquery)).order_by(
                 relevance.desc(), DocumentChunk.chunk_index, DocumentChunk.id).limit(limit)).all())
         if mode in ("vector", "hybrid"):
-            vectors = provider.embed([query])
+            vectors = [provider.embed_query(query)]
             if (len(vectors) != 1 or len(vectors[0]) != 1536
                     or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in vectors[0])
                     or not any(vectors[0])):

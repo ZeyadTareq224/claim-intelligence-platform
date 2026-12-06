@@ -121,6 +121,36 @@ def test_same_policy_number_cannot_cross_organizations(sessions, tmp_path):
                       run_id=second_run, query="P-123")
 
 
+def test_gemini_and_openai_profiles_are_indexed_and_searched_separately(sessions, tmp_path):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from app.ai.retrieval.embeddings import GeminiEmbeddingProvider
+    run_id = policy_run(sessions, tmp_path)
+    org, number = scope_for(sessions, run_id)
+
+    class OpenAIProfile(FakeEmbeddingProvider):
+        provider_name = "openai"
+        model_name = "text-embedding-3-small"
+
+    call = Mock(side_effect=lambda **kwargs: SimpleNamespace(embeddings=[
+        SimpleNamespace(values=[0.1] * 1536) for _ in kwargs["contents"]]))
+    gemini = GeminiEmbeddingProvider(api_key="synthetic", client=SimpleNamespace(models=SimpleNamespace(embed_content=call)))
+    openai = OpenAIProfile()
+    index_document(sessions, openai, run_id)
+    with pytest.raises(ValueError, match="not indexed"):
+        search_policy(sessions, gemini, organization_id=org, policy_number=number, run_id=run_id, query="P-123")
+    call.assert_not_called()
+    assert index_document(sessions, gemini, run_id) == "indexed"
+    assert call.call_args.kwargs["config"].task_type == "RETRIEVAL_DOCUMENT"
+    assert index_document(sessions, gemini, run_id) == "already_indexed"
+    result = search_policy(sessions, gemini, organization_id=org, policy_number=number, run_id=run_id, query="P-123")
+    assert len(result) == 1 and result[0]["run_id"] == str(run_id)
+    assert call.call_args.kwargs["config"].task_type == "RETRIEVAL_QUERY"
+    repository = ChunkRepository(sessions)
+    assert len(repository.for_run(run_id, "openai", openai.model_name, chunker_version())) == 1
+    assert len(repository.for_run(run_id, "gemini", gemini.model_name, chunker_version())) == 1
+
+
 def test_run_version_is_explicit_and_unindexed_sibling_is_rejected(sessions, tmp_path):
     old_run = policy_run(sessions, tmp_path)
     with sessions.begin() as session:

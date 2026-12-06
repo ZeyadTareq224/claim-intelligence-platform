@@ -88,6 +88,27 @@ def test_failure_on_later_batch_publishes_nothing(sessions, tmp_path, monkeypatc
         assert session.scalars(select(DocumentChunk).where(DocumentChunk.run_id == run_id)).all() == []
 
 
+def test_gemini_failure_on_later_batch_preserves_existing_profile(sessions, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from app.ai.retrieval import indexing
+    from app.ai.retrieval.embeddings import GeminiEmbeddingProvider
+    from app.ai.providers.base import ProviderError
+    run_id = policy_run(sessions, tmp_path)
+    assert index_document(sessions, FakeEmbeddingProvider(), run_id) == "indexed"
+    original = indexing.chunk_run
+    monkeypatch.setattr(indexing, "chunk_run", lambda run: original(run) * 101)
+    call = Mock(side_effect=[SimpleNamespace(embeddings=[SimpleNamespace(values=[0.1] * 1536) for _ in range(100)]),
+                             ValueError("synthetic provider failure")])
+    provider = GeminiEmbeddingProvider(api_key="synthetic", client=SimpleNamespace(models=SimpleNamespace(embed_content=call)))
+    with pytest.raises(ProviderError, match="invalid_output"):
+        index_document(sessions, provider, run_id)
+    assert call.call_count == 2
+    with sessions() as session:
+        rows = session.scalars(select(DocumentChunk).where(DocumentChunk.run_id == run_id)).all()
+        assert len(rows) == 1 and rows[0].embedding_provider == "fake"
+
+
 def test_empty_run_and_cli(sessions, tmp_path, monkeypatch, capsys):
     from app import cli
     run_id = policy_run(sessions, tmp_path)

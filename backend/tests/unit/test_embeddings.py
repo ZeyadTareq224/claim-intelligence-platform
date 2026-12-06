@@ -137,6 +137,7 @@ def test_invalid_timeout_is_rejected(client, timeout):
 
 
 def test_settings_require_key_and_compatible_profile(monkeypatch):
+    monkeypatch.setenv("EMBEDDING_PROVIDER", "openai")
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     with pytest.raises(ValueError, match="OPENAI_API_KEY"):
         make_embedding_provider()
