@@ -27,7 +27,7 @@ include = ["app*", "fixtures*"]
 
 [tool.setuptools.package-data]
 "app.ai.evaluation" = ["dataset.json", "dataset-v2.json"]
-"app.ai.retrieval" = ["cl100k_base.tiktoken"]
+"app.ai.retrieval" = ["cl100k_base.tiktoken", "evaluation_data.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/unit", "tests/integration"]

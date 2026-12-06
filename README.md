@@ -44,6 +44,8 @@ The retrieval chunker uses the bundled `backend/app/ai/retrieval/cl100k_base.tik
 
 Retrieval embeddings use `OPENAI_API_KEY` and `OPENAI_TIMEOUT_SECONDS`, with `EMBEDDING_MODEL=text-embedding-3-small` and `EMBEDDING_DIMENSIONS=1536`. Use only synthetic policy data and queries with the external embedding provider. Offline tests use deterministic fake embeddings.
 
+To search indexed synthetic policy evidence, run `python -m app.cli search-policy --organization-id <uuid> --policy-number <number> --run-id <uuid> --query <question> --top-k 5` from `backend/`. Results contain source references and are ranked candidates. Vector and hybrid retrieval have no calibrated relevance threshold. The reproducible fake-embedding benchmark and its results are described in [the Week 3 retrieval evaluation](docs/evaluations/week-03-retrieval.md).
+
 GitHub Actions runs Bandit, the unit tests, and PostgreSQL-backed backend and UI integration tests on pushes and pull requests. It creates a separate test database, applies migrations to both databases, and fails if any integration test is skipped.
 
 ## Reset local data

@@ -1,0 +1,25 @@
+{
+  "description": "Fictional motor policy evidence and questions for offline retrieval checks.",
+  "blocks": [
+    {"id": "collision", "text": "Policy SYN-100 covers accidental collision damage to the insured vehicle, subject to the deductible."},
+    {"id": "theft", "text": "The policy covers theft of the insured vehicle when the vehicle was locked and the keys removed."},
+    {"id": "racing", "text": "Damage while the vehicle is used for racing or speed competitions is excluded."},
+    {"id": "notice", "text": "The insured must notify the insurer within seven days after discovering a loss and provide a police report for theft."},
+    {"id": "deductible", "text": "A deductible of EGP 2000 applies to each covered collision claim."},
+    {"id": "flood", "text": "Flood damage is covered only when the vehicle is parked and the windows are closed."}
+  ],
+  "questions": [
+    {"query": "Is damage from an accidental crash covered?", "relevant": ["collision"]},
+    {"query": "What does SYN-100 say about vehicle collision?", "relevant": ["collision"]},
+    {"query": "When is a stolen car covered?", "relevant": ["theft"]},
+    {"query": "Must keys be removed for theft cover?", "relevant": ["theft"]},
+    {"query": "Is racing damage excluded?", "relevant": ["racing"]},
+    {"query": "What happens after a speed competition?", "relevant": ["racing"]},
+    {"query": "How soon must a loss be reported?", "relevant": ["notice"]},
+    {"query": "Is a police report required after theft?", "relevant": ["notice"]},
+    {"query": "What deductible applies to collision?", "relevant": ["collision", "deductible"]},
+    {"query": "How much is the EGP 2000 deductible?", "relevant": ["deductible"]},
+    {"query": "When does flood coverage apply?", "relevant": ["flood"]},
+    {"query": "What theft conditions and reporting steps apply?", "relevant": ["theft", "notice"]}
+  ]
+}

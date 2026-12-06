@@ -73,3 +73,40 @@ def test_unknown_provider_is_rejected(monkeypatch, capsys):
     monkeypatch.setenv("AI_PROVIDER", "unknown")
     assert cli.main(["extract", "--claim-id", str(uuid4())]) == 1
     assert "AI_PROVIDER must be openai or gemini" in capsys.readouterr().err
+
+
+def test_search_policy_formats_evidence_and_empty_results(monkeypatch, capsys):
+    organization, run = uuid4(), uuid4()
+    evidence = [{"rank": 1, "score": 0.1, "text": "synthetic", "run_id": str(run),
+                 "document_id": str(uuid4()), "source_hash": "a" * 64, "document_version": 1,
+                 "sources": [{"block_id": str(uuid4()), "page_number": 1, "bbox": [0, 0, 1, 1]}]}]
+    monkeypatch.setattr(cli, "make_sessions", lambda: "sessions")
+    monkeypatch.setattr(cli, "make_embedding_provider", lambda: "provider")
+    monkeypatch.setattr(cli, "search_policy", lambda *args, **kwargs: evidence)
+    args = ["search-policy", "--organization-id", str(organization), "--policy-number", "P1",
+            "--run-id", str(run), "--query", "damage"]
+    assert cli.main(args) == 0
+    assert json.loads(capsys.readouterr().out) == {"results": evidence}
+    evidence.clear()
+    assert cli.main(args) == 0
+    assert json.loads(capsys.readouterr().out) == {"results": []}
+
+
+def test_search_policy_scope_error_is_reported(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "make_sessions", lambda: None)
+    monkeypatch.setattr(cli, "make_embedding_provider", lambda: None)
+    monkeypatch.setattr(cli, "search_policy", lambda *a, **k: (_ for _ in ()).throw(ValueError("policy run is unavailable or not indexed for this profile")))
+    assert cli.main(["search-policy", "--organization-id", str(uuid4()), "--policy-number", "P1",
+                     "--run-id", str(uuid4()), "--query", "damage"]) == 1
+    assert "policy run is unavailable" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("extra", [["--top-k", "0"], ["--query", "  "]])
+def test_search_policy_invalid_arguments_are_rejected(monkeypatch, capsys, extra):
+    from app.ai.retrieval.embeddings import FakeEmbeddingProvider
+    monkeypatch.setattr(cli, "make_sessions", lambda: None)
+    monkeypatch.setattr(cli, "make_embedding_provider", FakeEmbeddingProvider)
+    args = ["search-policy", "--organization-id", str(uuid4()), "--policy-number", "P1",
+            "--run-id", str(uuid4()), "--query", "damage", *extra]
+    assert cli.main(args) == 1
+    assert "query and positive top_k are required" in capsys.readouterr().err

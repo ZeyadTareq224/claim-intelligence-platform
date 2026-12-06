@@ -11,7 +11,7 @@ from app.ai.retrieval.chunking import chunker_version
 from app.domain.models import DocumentChunk, DocumentProcessingRun, Policy, PolicyDocument
 from app.repositories.chunks import ChunkRepository
 from test_indexing import cleanup_chunks, policy_run, sessions
-from test_document_ingestion import ingestion
+from test_document_ingestion import ingestion, make_pdf, make_source
 
 
 def scope_for(sessions, run_id):
@@ -57,6 +57,28 @@ def test_wrong_scope_and_unindexed_fail_before_embedding(sessions, tmp_path):
                           run_id=run_id, query="coverage")
 
 
+def test_claim_and_incomplete_run_rejected_before_embedding(sessions, tmp_path):
+    run_id = policy_run(sessions, tmp_path)
+    provider = FakeEmbeddingProvider()
+    index_document(sessions, provider, run_id)
+    org, number = scope_for(sessions, run_id)
+    with sessions.begin() as session:
+        session.get(DocumentProcessingRun, run_id).status = "partial"
+    claim_document = make_source(sessions, "claim")
+    path = tmp_path / "claim.pdf"
+    make_pdf(path)
+    claim_run = ingestion(sessions, tmp_path).ingest("claim", claim_document, path)
+
+    class NeverCalled(FakeEmbeddingProvider):
+        def embed(self, texts):
+            raise AssertionError("query embedding called")
+
+    for invalid in (run_id, claim_run):
+        with pytest.raises(ValueError):
+            search_policy(sessions, NeverCalled(), organization_id=org, policy_number=number,
+                          run_id=invalid, query="coverage")
+
+
 def test_keyword_no_match_is_empty(sessions, tmp_path):
     run_id = policy_run(sessions, tmp_path)
     provider = FakeEmbeddingProvider()
@@ -64,6 +86,25 @@ def test_keyword_no_match_is_empty(sessions, tmp_path):
     org, number = scope_for(sessions, run_id)
     assert search_policy(sessions, provider, organization_id=org, policy_number=number,
                          run_id=run_id, query="unrelatedtermxyz", mode="keyword") == []
+
+
+def test_search_cli_uses_scoped_database_evidence(sessions, tmp_path, monkeypatch, capsys):
+    import json
+    from app import cli
+    run_id = policy_run(sessions, tmp_path)
+    provider = FakeEmbeddingProvider()
+    index_document(sessions, provider, run_id)
+    org, number = scope_for(sessions, run_id)
+    monkeypatch.setattr(cli, "make_sessions", lambda: sessions)
+    monkeypatch.setattr(cli, "make_embedding_provider", lambda: provider)
+    args = ["search-policy", "--organization-id", str(org), "--policy-number", number,
+            "--run-id", str(run_id), "--query", "P-123"]
+    assert cli.main(args) == 0
+    result = json.loads(capsys.readouterr().out)["results"][0]
+    assert result["run_id"] == str(run_id) and result["sources"][0]["bbox"]
+    args[2] = str(uuid4())
+    assert cli.main(args) == 1
+    assert "policy run is unavailable" in capsys.readouterr().err
 
 
 def test_same_policy_number_cannot_cross_organizations(sessions, tmp_path):
@@ -131,3 +172,15 @@ def test_three_modes_rank_candidates_within_verified_scope(sessions, tmp_path):
     assert vector[0]["text"] == "unrelated semantic evidence"
     assert {hit["text"] for hit in hybrid} == {chunk.text for chunk in chunks}
     assert [hit["score"] for hit in hybrid] == sorted((hit["score"] for hit in hybrid), reverse=True)
+
+
+def test_offline_evaluation_is_reproducible(sessions):
+    from app.ai.retrieval.evaluation import evaluate
+    first = evaluate(sessions)
+    second = evaluate(sessions)
+    assert first == second
+    assert first["question_count"] >= 12 and all(first["scope_rejections"].values())
+    assert set(first["metrics"]) == {"keyword", "vector", "hybrid"}
+    for values in first["metrics"].values():
+        assert set(values) == {"recall_at_3", "recall_at_5", "precision_at_3", "mrr"}
+        assert all(0 <= value <= 1 for value in values.values())

@@ -12,6 +12,7 @@ from app.ai.providers.base import ProviderError
 from app.ai.providers.config import make_provider
 from app.ai.retrieval.embeddings import make_embedding_provider
 from app.ai.retrieval.indexing import index_document
+from app.ai.retrieval.search import search_policy
 from app.domain.models import AnalysisStatus
 from app.persistence.db import make_sessions
 from app.repositories.claims import ClaimNotFound, ClaimRepository
@@ -42,8 +43,20 @@ def main(argv: list[str] | None = None) -> int:
     inspect.add_argument("--full-text", action="store_true", help="include raw extracted block text")
     index = commands.add_parser("index-document", help="index a completed policy processing run")
     index.add_argument("--run-id", type=UUID, required=True)
+    search = commands.add_parser("search-policy", help="retrieve evidence from a specific policy run")
+    search.add_argument("--organization-id", type=UUID, required=True)
+    search.add_argument("--policy-number", required=True)
+    search.add_argument("--run-id", type=UUID, required=True)
+    search.add_argument("--query", required=True)
+    search.add_argument("--top-k", type=int, default=5)
     args = parser.parse_args(argv)
     try:
+        if args.command == "search-policy":
+            results = search_policy(make_sessions(), make_embedding_provider(), organization_id=args.organization_id,
+                                    policy_number=args.policy_number, run_id=args.run_id,
+                                    query=args.query, top_k=args.top_k)
+            print(json.dumps({"results": results}, ensure_ascii=False, indent=2))
+            return 0
         if args.command == "index-document":
             status = index_document(make_sessions(), make_embedding_provider(), args.run_id)
             print(json.dumps({"run_id": str(args.run_id), "status": status}))

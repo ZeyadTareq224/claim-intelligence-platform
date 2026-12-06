@@ -1,6 +1,6 @@
 # Week 3 — Embeddings & Hybrid Retrieval: Task Plan
 
-**Status:** Task 1 architecture approved. PostgreSQL baseline verification is pending before Task 2.
+**Status:** Tasks 1–10 implemented. Task 11 local verification completed; final GitHub Actions verification remains pending.
 **Source of truth:** `docs/requirements/week-03-requirements.md`.
 **Scope:** Retrieve grounded policy evidence; no LLM coverage answers (Week 4).
 
@@ -24,13 +24,13 @@
 - **Baseline:** 120 backend unit tests and one real Tesseract OCR smoke test passed. With database URLs unset, 55 PostgreSQL integration tests and two Streamlit tests skipped. Two database-backed OCR tests were collected only. The existing Alembic head is `20261127_04`.
 
 ### Task 2 — Enable pgvector in development and CI
-- [ ] **Prerequisite:** Before changing Compose or CI, run the existing PostgreSQL integration suite against a disposable PostgreSQL 16 test database migrated to `20261127_04`. Set `TEST_DATABASE_URL` to that database and run `pytest -q -rs tests/integration` from `backend/`. Record the results and require all 55 baseline tests to pass with zero skips.
+- [x] **Prerequisite:** The baseline PostgreSQL 16 integration suite passed with 55 tests and zero skips against a disposable database migrated to `20261127_04`.
 - **Goal:** Use a PostgreSQL 16-compatible image with pgvector in Docker Compose and CI. Define safe volume migration/backup steps.
 - **Deliverable:** Updated Compose/CI setup and verification instructions.
 - **Acceptance:** The extension can be enabled in isolated local and CI databases; current data is not destroyed.
 
 ### Task 3 — Chunk persistence schema
-- **Goal:** Add a `DocumentChunk` model, repository and Alembic migration after `20261127_04`. Add the pgvector Python dependency, enable `vector` in the migration, and create `VECTOR(1536)` storage, the unique `(run_id, embedding_model, chunker_version, chunk_index)` key, a B-tree for run/profile filtering, and an English `tsvector` with a GIN index.
+- **Goal:** Add a `DocumentChunk` model, repository and Alembic migration after `20261127_04`. Add the pgvector Python dependency, enable `vector` in the migration, and create `VECTOR(1536)` storage, the unique `(run_id, embedding_provider, embedding_model, chunker_version, chunk_index)` key, a B-tree for run/profile filtering, and an English `tsvector` with a GIN index.
 - **Provenance:** Persist the source run FK, ordered `source_block_ids` and their page references with the chunk text, vector, embedding profile, chunk index, content hash and timestamp. Validate in the repository before publication that each block belongs to a page in the same run and that the stored page reference matches. Read bounding boxes from the original blocks.
 - **Deliverable:** SQLAlchemy model, migration, repository, schema/integration tests.
 - **Acceptance:** The database enforces run referential integrity, chunk uniqueness and vector dimensions. Repository tests cover valid ordered references, missing blocks, cross-run block IDs and incorrect page references. Migrations and indexes are verified on an isolated test database.
@@ -74,19 +74,20 @@
 - **Goal:** Run all Week 1–3 tests (including OCR and PostgreSQL integration), migrations, security checks and CI; review final behavior against acceptance criteria and update documentation.
 - **Deliverable:** Final test evidence and PR-ready diff.
 - **Acceptance:** No skipped required CI tests; documented limits; no scope creep into Week 4.
+- **Local verification:** 262 backend, PostgreSQL integration, real OCR and Streamlit tests passed with no skips against a disposable PostgreSQL 16/pgvector database. Bandit passed. The offline evaluation and its limitations are recorded in `docs/evaluations/week-03-retrieval.md`. GitHub Actions for the final changes has not been run.
 
 ## Progress tracker
 
 - [x] 1. Baseline review and architecture approval
-- [ ] 2. PostgreSQL + pgvector
-- [ ] 3. Chunk persistence
-- [ ] 4. Chunking
-- [ ] 5. Embedding providers
-- [ ] 6. Safe indexing
-- [ ] 7. Policy/run scoping
-- [ ] 8. Hybrid retrieval
-- [ ] 9. Search CLI
-- [ ] 10. Retrieval evaluation
+- [x] 2. PostgreSQL + pgvector
+- [x] 3. Chunk persistence
+- [x] 4. Chunking
+- [x] 5. Embedding providers
+- [x] 6. Safe indexing
+- [x] 7. Policy/run scoping
+- [x] 8. Hybrid retrieval
+- [x] 9. Search CLI
+- [x] 10. Retrieval evaluation
 - [ ] 11. Final verification
 
 ## First Codex prompt
