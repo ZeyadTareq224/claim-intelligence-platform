@@ -40,6 +40,8 @@ pytest -q backend/tests frontend/tests
 
 If `TEST_DATABASE_URL` is unset, the PostgreSQL integration tests are skipped. Backend tests use transactions and roll back their changes; the UI test creates and deletes a synthetic record in the test database. The test fixture checks that `TEST_DATABASE_URL` differs from `DATABASE_URL`, but different connection strings can still identify the same database; use a genuinely separate database.
 
+The retrieval chunker uses the bundled `backend/app/ai/retrieval/cl100k_base.tiktoken` vocabulary from OpenAI's public tiktoken encoding data. Its SHA-256 is `223921b76ee99bde995b7ff738513eef100fb51d18c93597a113bcffe865b2a7`, verified when loaded. The setuptools package-data entry includes it in installations and wheels. Development and CI use the source package, and the Docker build copies `backend/app` before installing the package, so chunking does not need a tokenizer download or a pre-existing cache.
+
 GitHub Actions runs Bandit, the unit tests, and PostgreSQL-backed backend and UI integration tests on pushes and pull requests. It creates a separate test database, applies migrations to both databases, and fails if any integration test is skipped.
 
 ## Reset local data

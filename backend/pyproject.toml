@@ -11,6 +11,7 @@ dependencies = [
     "alembic>=1.13,<2",
     "psycopg[binary]>=3.1,<4",
     "pgvector>=0.3,<1",
+    "tiktoken>=0.8,<1",
     "pydantic>=2.7,<3",
     "pycountry>=24,<27",
     "openai>=2.0,<3",
@@ -26,6 +27,7 @@ include = ["app*", "fixtures*"]
 
 [tool.setuptools.package-data]
 "app.ai.evaluation" = ["dataset.json", "dataset-v2.json"]
+"app.ai.retrieval" = ["cl100k_base.tiktoken"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/unit", "tests/integration"]
